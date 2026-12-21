@@ -27,7 +27,9 @@ export function normalize(value: string) {
     .replace(/[০-৯]/g, n => String(n.charCodeAt(0) - 0x9e6))
     .replace(/([a-z])([\u0980-\u09ff])/g, "$1 $2")
     .replace(/([\u0980-\u09ff])([a-z])/g, "$1 $2")
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim();
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim()
+    // In this short identity question, “k” is the Banglish spelling of কে.
+    .replace(/^(suhel|sohel|suhail) k$/, "$1 ke");
 }
 
 const roman = new Set((

@@ -156,6 +156,10 @@ test("a language switch can repeat the current answer and unrelated names stay o
 test("identity questions distinguish the assistant from Suhel and counts use the requested denominator",()=>{
   assert.match(answer("Who are you?").text,/Ask Suhel AI/);
   assert.match(answer("তুমি কে?").text,/Ask Suhel AI/);
+  for (const q of ["suhel k", "Suhel K?", "sohel ke"]) {
+    assert.equal(detectLanguage(q),"banglish",q);
+    assert.match(answer(q).text,/শেখ সুহেল আহমেদ/,q);
+  }
   for(const q of ["What is Suhel's full name?","What does he do?","সুহেলের নাম কি?","Suhel er naam ki?"])
     assert.match(answer(q).text,/Sheikh Suhel Ahmed|শেখ সুহেল আহমেদ/,q);
   assert.match(answer("What does Suhel want to do after graduation?").text,/finance analytics/);
