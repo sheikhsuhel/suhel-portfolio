@@ -1,13 +1,23 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { record } from "./analytics-events";
+import { record, type EventName } from "./analytics-events";
+import { site, sqlProject } from "./content/portfolio";
+import { student } from "./content/student-insights";
+
+const pageEvents = new Map<string, EventName>([
+  ["/", "home"],
+  ["/projects/olist-excel-analytics", "caseStudy"],
+  [student.path, "student"],
+  [sqlProject.path, "sql"],
+]);
 
 export function Activity() {
   const path = usePathname();
   useEffect(() => {
-    if (path !== "/" && path !== "/projects/olist-excel-analytics") return;
-    record(path === "/" ? "home" : "caseStudy");
+    const view = pageEvents.get(path);
+    if (!view) return;
+    record(view);
     let remaining = 30000;
     let started = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -26,9 +36,16 @@ export function Activity() {
     function click(event: MouseEvent) {
       const link = event.target instanceof Element ? event.target.closest("a") : null;
       if (!link) return;
-      if (link.hasAttribute("download")) record("download");
-      else if (link.hostname === "coursera.org") record("verify");
-      else if (link.protocol === "mailto:" || link.hostname === "www.linkedin.com") record("contact");
+      const local = link.origin === window.location.origin;
+      if (local && (link.hasAttribute("download") || link.pathname === site.cv || link.pathname === student.workbook)) {
+        record("download");
+        if (link.pathname === site.cv) record("cv");
+        if (link.pathname === student.workbook) record("workbook");
+      }
+      if (link.hostname === "github.com") record("github");
+      if (link.hostname === "coursera.org" || link.hostname === "www.coursera.org") record("verify");
+      if (link.protocol === "mailto:" || link.hostname === "www.linkedin.com") record("contact");
+      if (link.hostname === "www.linkedin.com") record("linkedin");
     }
     toggle();
     document.addEventListener("visibilitychange", toggle);

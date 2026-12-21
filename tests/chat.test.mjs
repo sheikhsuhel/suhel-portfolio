@@ -67,6 +67,17 @@ test("retrieval resolves methods, limitations, explicit topic changes and creden
   assert.match(lookup("Grameenphone Data Analytics in the AI Era?",[]).text,/not verified/);
   assert.equal(lookup("Who was his employer?",[methods]).source,undefined);
 });
+test("POST origins match the browser host after Next.js normalizes loopback", async () => {
+  const {sameOrigin} = await import("../app/server/origin.ts");
+  const check = origin => sameOrigin(new Request("http://localhost:4173/api/chat", {
+    method: "POST", headers: {origin,host: "127.0.0.1:4173"},
+  }));
+  assert.equal(check("http://127.0.0.1:4173"),true);
+  for (const other of ["http://127.0.0.1:9999","http://localhost:4173","https://127.0.0.1:4173","https://other.test","null"]) {
+    assert.equal(check(other),false);
+  }
+});
+
 test("route rejects invalid input, excess history, oversized bodies and cross-origin requests",async()=>{
   for(const [input,status] of [[{question:" ",history:[]},400],[{question:"hi",history:["1","2","3","4"]},400],[{question:"hi",history:[],source:"invented"},400],[{question:"x".repeat(9000),history:[]},413]]) {
     assert.equal((await POST(request(input))).status,status);
@@ -87,7 +98,7 @@ test("client bundle excludes server credentials and provider transport",async()=
   const paths=await readdir(dir,{recursive:true});
   const js=paths.filter(p=>p.endsWith(".js"));
   assert.ok(js.length);
-  for(const file of js) assert.doesNotMatch(await readFile(new URL(file,dir),"utf8"),/GROQ_API_KEY|api\.groq\.com\/openai/);
+  for(const file of js) assert.doesNotMatch(await readFile(new URL(file,dir),"utf8"),/GROQ_API_KEY|api\.groq\.com\/openai|ADMIN_ANALYTICS_TOKEN|UPSTASH_REDIS_REST|\/multi-exec/);
 });
 
 test("route uses only allowlisted evidence, and rejected credentials never reach the browser",async t=>{

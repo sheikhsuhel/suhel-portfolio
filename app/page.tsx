@@ -16,28 +16,12 @@ import type { Turn as ChatMessage } from "./content/assistant";
 import { ModelControl } from "./model-control";
 import { record } from "./analytics-events";
 
-const PUBLIC_EMAIL = "sheikesuhelahmed@gmail.com";
-const LINKEDIN_URL =
-  "https://www.linkedin.com/in/sheike-suhel-ahmed-17b195364";
-
-const CERTIFICATE_PATH =
-  "/sheikh-suhel-ahmed-google-data-analytics-certificate.pdf";
-const CERTIFICATE_VERIFY_URL =
-  "https://coursera.org/verify/professional-cert/FTD860N9SA70";
-
-const IBM_PYTHON_CERTIFICATE_PATH =
-  "/ibm-data-analysis-with-python.pdf";
-const IBM_PYTHON_CERTIFICATE_VERIFY_URL =
-  "https://coursera.org/verify/T8U7BENJRMUJ";
-
-const ASPIRE_CERTIFICATE_PATH =
-  "/aspire-institute-leadership-certificate.pdf";
-
-const SQL_FILE = "/product_analysis.sql";
-const CSV_FILE = "/product_analysis.csv";
+import { courses, credentials, site, sqlProject } from "./content/portfolio";
+import { student } from "./content/student-insights";
+import { Histogram, MetricGrid, ProjectCard, SqlResources, WorkbookLink } from "./project-views";
 
 const skills = [
-  { name: "Excel", group: "Data tools", evidence: "Featured project" },
+  { name: "Excel", group: "Data tools", evidence: "Two case studies" },
   { name: "SQL", group: "Data tools", evidence: "Project queries" },
   { name: "Power BI", group: "Data tools", evidence: "Developing" },
   { name: "Python", group: "Data tools", evidence: "IBM coursework" },
@@ -49,7 +33,7 @@ const suggestedQuestions = [
   "Tell me about Sheikh Suhel Ahmed.",
   "Explain the Olist project.",
   "What SQL skills does he demonstrate?",
-  "What business insights did he discover?",
+  "What did the student performance project find?",
   "Which certificates has he completed?",
 ];
 
@@ -98,11 +82,12 @@ function StatusBadge({
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: "Hello. I can answer recruiter questions using information presented in this portfolio.",
+      text: "Ask me about Suhel’s projects, studies or training. I’ll link to the relevant work.",
     },
   ]);
 
@@ -169,12 +154,19 @@ export default function Home() {
         Skip to content
       </a>
 
-      <header className="site-header">
-        <a className="brand" href="#home" aria-label="Sheikh Suhel Ahmed, home">
+      <header className="site-header" onKeyDown={event => {
+        if (event.key === "Escape" && menuOpen) {
+          setMenuOpen(false);
+          menuButton.current?.focus();
+        }
+      }} onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+      }}>
+        <a className="brand" href="#home" onClick={() => setMenuOpen(false)} aria-label="Sheikh Suhel Ahmed, home">
           <span className="brand-mark">SA</span>
           <span className="brand-copy">
             <strong>Sheikh Suhel Ahmed</strong>
-            <small>Data &amp; business portfolio</small>
+            <small>Data &amp; Business Analytics</small>
           </span>
         </a>
 
@@ -182,6 +174,7 @@ export default function Home() {
           <ThemeToggle />
           <button
             className="icon-button menu-toggle"
+            ref={menuButton}
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
@@ -210,209 +203,77 @@ export default function Home() {
           <div className="hero-glow glow-two" />
 
           <div className="hero-copy">
-            <div className="hero-kicker">
-              <span /> Data &amp; Business Portfolio
-            </div>
-
-            <h1>
-              Sheikh Suhel Ahmed
-              <span>Data &amp; business analysis</span>
-            </h1>
-
+            <div className="hero-kicker"><span /> BBA student · North South University</div>
+            <h1>Sheikh Suhel Ahmed<span>Data &amp; Business Analytics</span></h1>
             <p className="hero-lead">
-              I study business at North South University and use Excel and SQL to investigate delivery reliability, product sales and the decisions behind them.
+              I’m completing my third semester at North South University. I use Excel and SQL to study delivery times, trace product sales and explain patterns in student performance.
             </p>
-
             <div className="hero-actions">
-              <a className="button button-primary" href="#projects">
-                View Projects <span aria-hidden="true">↗</span>
-              </a>
-              <a className="button button-secondary" href="#ask-suhel-ai">
-                Ask Suhel AI
-              </a>
-              <a className="button button-quiet" href="#contact">
-                Contact
-              </a>
+              <a className="button button-primary" href="#projects">View projects <span aria-hidden="true">↓</span></a>
+              <a className="button button-secondary" href={site.cv} download>Download CV <span aria-hidden="true">↓</span></a>
+              <a className="button button-quiet" href="#ask-suhel-ai">Ask Suhel AI <span aria-hidden="true">↗</span></a>
             </div>
-
-            <div className="hero-notes" aria-label="Profile snapshot">
-              <div>
-                <span>Academic base</span>
-                <strong>BBA · North South University</strong>
-              </div>
-              <div>
-                <span>Intended major</span>
-                <strong>Management Information Systems</strong>
-              </div>
-              <div>
-                <span>Expected graduation</span>
-                <strong>2029</strong>
-              </div>
+            <div className="hero-notes" aria-label="Project highlights">
+              <div><strong>99,441</strong><span>Olist orders</span></div>
+              <div><strong>10</strong><span>Sales territories</span></div>
+              <div><strong>16</strong><span>Majors analysed</span></div>
             </div>
           </div>
-
           <aside className="profile-panel" aria-label="Profile">
-
-
             <div className="headshot-frame">
               <Image
-                src="/sheikh-suhel-ahmed-headshot.jpg"
-                alt="Sheikh Suhel Ahmed"
+                src={site.portrait}
+                alt="Sheikh Suhel Ahmed wearing a navy suit and red tie"
                 fill
-                sizes="(max-width: 860px) 82vw, 420px"
-                priority
+                sizes="(max-width: 480px) 125vw, (max-width: 860px) 620px, (max-width: 1120px) 56vw, 580px"
+                preload
               />
             </div>
-
-            <div className="profile-title">
-              <p>Career direction</p>
-              <h2>Data analysis + business thinking</h2>
-            </div>
-
-            <div className="signal-list">
-              <div>
-                <span className="signal-dot" />
-                <span>Excel analytics evidence</span>
-                <small>Project</small>
-              </div>
-              <div>
-                <span className="signal-dot" />
-                <span>Google Data Analytics</span>
-                <small>Certificate</small>
-              </div>
-              <div>
-                <span className="signal-dot" />
-                <span>Business foundation</span>
-                <small>BBA</small>
-              </div>
+            <div className="profile-links">
+              <a href={site.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a>
+              <a href={site.github} target="_blank" rel="noreferrer">GitHub ↗</a>
+              <a href="#contact">Contact ↓</a>
             </div>
           </aside>
         </section>
 
-        {/* PROJECTS: EXCEL + SQL + CSV */}
         <section className="projects section-wrap content-section" id="projects">
-          <SectionHeading
-            eyebrow="Projects"
-            title="Selected projects"
-            body="Explore the featured Excel case study and download the SQL query file and CSV dataset for the product-analysis project."
-          />
-
-          <article className="featured-project">
-            <div className="featured-project-copy">
-              <div className="project-badges">
-                <StatusBadge tone="known">Featured project</StatusBadge>
-                <span>Excel analytics</span>
-              </div>
-
-              
-              <h3>{olistCaseStudy.title}</h3>
-              <p>{olistCaseStudy.subtitle}</p>
-
-              <div className="project-techniques">
-                <span>Formulas</span>
-                <span>Pivot tables</span>
-                <span>KPI summary</span>
-                <span>Charts</span>
-              </div>
-
-              <a className="button button-primary" href={`/projects/${olistCaseStudy.slug}`}>
-                Read the Case Study <span aria-hidden="true">→</span>
-              </a>
-            </div>
-
-            <div className="project-kpi-grid" aria-label="Olist project metrics">
-              {olistCaseStudy.metrics.slice(0, 4).map((metric) => (
-                <div key={metric.label}>
-                  <span>{metric.label}</span>
-                  <strong>{metric.value}</strong>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className="featured-project">
-            <div className="featured-project-copy">
-              <div className="project-badges">
-                <StatusBadge tone="known">Downloadable files</StatusBadge>
-                <span>SQL · CSV</span>
-              </div>
-
-              
-              <h3>Product Analysis Using SQL</h3>
-              <p>
-                Which territories sold the selected black ML and MO products? Two queries filter product records and trace sales through order details, order headers and territories.
-              </p>
-
-              <div className="project-techniques">
-                <span>SELECT</span>
-                <span>WHERE</span>
-                <span>ORDER BY</span>
-                <span>INNER JOIN</span>
-              </div>
-
-              <div className="hero-actions">
-                <a className="button button-primary" href={SQL_FILE} download>
-                  Download SQL <span aria-hidden="true">↓</span>
-                </a>
-                <a className="button button-secondary" href={CSV_FILE} download>
-                  Download CSV <span aria-hidden="true">↓</span>
-                </a>
-              </div>
-
-              <p>
-                Each CSV row is a matched sales detail. A product can appear in multiple rows and territories.
-              </p>
-            </div>
-
-            <div className="project-kpi-grid">
-              <div>
-                <span>Sales detail rows</span>
-                <strong>7,591</strong>
-              </div>
-              <div>
-                <span>Products</span>
-                <strong>25</strong>
-              </div>
-              <div>
-                <span>Territories</span>
-                <strong>10</strong>
-              </div>
-              <div>
-                <span>Joined tables</span>
-                <strong>4</strong>
-              </div>
-            </div>
-          </article>
+          <SectionHeading eyebrow="Projects" title="Selected projects"
+            body="Explore the questions behind each analysis, check the results and download the available files." />
+          <ProjectCard title={olistCaseStudy.title} href={`/projects/${olistCaseStudy.slug}`} category="E-commerce" tool="Microsoft Excel"
+            overview={olistCaseStudy.subtitle} techniques={["Formulas", "Pivot tables", "KPI summary", "Charts"]}
+            result="91.9% of orders with known delivery timing arrived on time. I kept 2,965 orders with missing timing separate.">
+            <MetricGrid card label="Olist project metrics" metrics={olistCaseStudy.metrics.slice(0, 4)} />
+          </ProjectCard>
+          <ProjectCard title={student.title} href={student.path} category="Descriptive statistics" tool="Microsoft Excel"
+            overview={student.overview} techniques={student.techniques} resources={<WorkbookLink />}
+            result="The mean CGPA was 3.17 with a sample standard deviation of 0.38. Of the 50 students, 36 (72%) had a CGPA of at least 3.00.">
+            <Histogram compact />
+          </ProjectCard>
+          <ProjectCard title={sqlProject.title} href={sqlProject.path} category="Product sales" tool="SQL · CSV"
+            overview={sqlProject.overview} techniques={sqlProject.techniques} resources={<SqlResources />} result={sqlProject.unit}>
+            <MetricGrid card label="SQL project metrics" metrics={sqlProject.metrics} />
+          </ProjectCard>
         </section>
 
         <section className="about section-wrap content-section" id="about">
-          <SectionHeading
-            eyebrow="About Me"
-            title="A business foundation, growing through data."
-            body="A concise profile based on education, career direction, and current learning areas."
-          />
-
+          <SectionHeading eyebrow="About me" title="How I approach analysis"
+            body="I’m looking for an internship in data analysis, business analysis or finance analytics." />
           <div className="about-grid">
             <div className="about-statement">
-              <span className="statement-mark">“</span>
-              <p>
-                I am a BBA student at North South University and an aspiring
-                Data Analyst and Business Analyst. I am developing practical
-                skills that connect structured data with clearer business
-                decisions.
-              </p>
+              <span className="statement-mark" aria-hidden="true">“</span>
+              <p>Before I report a percentage, I check which records belong in the calculation. In my delivery study, that meant separating late orders from orders with missing dates.</p>
             </div>
-
             <div className="principles-card">
-              <p className="card-label">Current direction</p>
+              <p className="card-label">What I practise</p>
               <ul>
-                <li><span>01</span> Build evidence through practical analysis</li>
-                <li><span>02</span> Connect data findings to business questions</li>
-                <li><span>03</span> Present work clearly for recruiter review</li>
+                <li><span>01</span> Define what each row represents.</li>
+                <li><span>02</span> Check missing values and totals.</li>
+                <li><span>03</span> Explain what the data can support.</li>
               </ul>
               <div className="verified-summary">
-                <StatusBadge tone="known">Current focus</StatusBadge>
-                <p>Excel, SQL, Power BI, Python, business analysis, and case competitions.</p>
+                <StatusBadge tone="known">Currently learning</StatusBadge>
+                <p>I’m developing my Power BI and Python skills and learning how to approach business cases.</p>
               </div>
             </div>
           </div>
@@ -444,8 +305,8 @@ export default function Home() {
         <section className="education section-wrap content-section" id="education">
           <SectionHeading
             eyebrow="Education"
-            title="Academic background."
-            body="Current university studies and intended academic direction."
+            title="Academic background"
+            body="BBA student at North South University."
           />
 
           <article className="education-card">
@@ -460,10 +321,10 @@ export default function Home() {
                   <p>Bachelor of Business Administration</p>
                   <h3>North South University</h3>
                 </div>
-                <StatusBadge tone="known">Current student</StatusBadge>
+                <StatusBadge tone="known">Completing 3rd semester</StatusBadge>
               </div>
 
-              <div className="education-details education-details-approved">
+              <div className="education-details">
                 <div>
                   <span>Degree</span>
                   <strong>Bachelor of Business Administration</strong>
@@ -474,7 +335,7 @@ export default function Home() {
                 </div>
                 <div>
                   <span>Status</span>
-                  <strong>Current student</strong>
+                  <strong>Completing 3rd semester</strong>
                 </div>
                 <div>
                   <span>Expected graduation</span>
@@ -487,74 +348,42 @@ export default function Home() {
 
 
         <section className="credentials section-wrap content-section" id="certificates">
-          <SectionHeading
-            eyebrow="Certificates"
-            title="Learning credentials."
-            body="View, verify, or download the available certificate documents."
-          />
-
-          <article className="certificate-card">
-            <div className="certificate-mark" aria-hidden="true">G</div>
-            <div className="certificate-copy">
-              <StatusBadge tone="known">Certificate</StatusBadge>
-              <p>Google · Coursera</p>
-              <h3>Google Data Analytics Professional Certificate</h3>
-              <div className="certificate-meta">
-                <span>Completed</span>
-                <strong>March 24, 2026</strong>
-                <span>Program</span>
-                <strong>9 courses</strong>
+          <SectionHeading eyebrow="Professional development" title="Certificates and training"
+            body="View the original certificates or check the issuer records where available." />
+          {credentials.map(item => (
+            <article className="certificate-card" key={item.pdf}>
+              <div className="certificate-mark" aria-hidden="true">{item.mark}</div>
+              <div className="certificate-copy">
+                <p>{item.issuer}</p>
+                <h3>{item.title}</h3>
+                <span className="credential-detail">{item.detail}</span>
               </div>
-            </div>
-            <div className="certificate-actions">
-              <a className="button button-primary" href={CERTIFICATE_PATH} target="_blank" rel="noreferrer">View Certificate</a>
-              <a className="button button-secondary" href={CERTIFICATE_VERIFY_URL} target="_blank" rel="noreferrer">Verify</a>
-              <a className="button button-quiet" href={CERTIFICATE_PATH} download>Download PDF</a>
+              <div className="certificate-actions">
+                <a className="button button-secondary" href={item.pdf} target="_blank" rel="noreferrer" aria-label={`View ${item.title} certificate`}>View PDF ↗</a>
+                {"verify" in item && <a className="resource-link" href={item.verify} target="_blank" rel="noreferrer" aria-label={`Verify ${item.title}`}>Verify ↗</a>}
+                <a className="resource-link" href={item.pdf} download aria-label={`Download ${item.title} certificate`}>Download ↓</a>
+              </div>
+            </article>
+          ))}
+          <article className="certificate-card">
+            <div className="certificate-mark" aria-hidden="true">GP</div>
+            <div className="certificate-copy">
+              <p>Grameenphone Academy</p>
+              <h3>Data Analytics in the AI Era</h3>
+              <ul className="training-list">
+                {courses.map(course => (
+                  <li key={course.pdf}><a className="resource-link" href={course.pdf} target="_blank" rel="noreferrer">{course.name} ↗</a> <span>{course.date}</span></li>
+                ))}
+              </ul>
             </div>
           </article>
-
           <article className="certificate-card">
             <div className="certificate-mark" aria-hidden="true">IBM</div>
             <div className="certificate-copy">
-              <StatusBadge tone="known">Certificate</StatusBadge>
-              <p>IBM · Coursera</p>
-              <h3>Data Analysis with Python</h3>
-              <div className="certificate-meta">
-                <span>Completed</span>
-                <strong>September 26, 2026</strong>
-              </div>
-            </div>
-            <div className="certificate-actions">
-              <a className="button button-primary" href={IBM_PYTHON_CERTIFICATE_PATH} target="_blank" rel="noreferrer">View Certificate</a>
-              <a className="button button-secondary" href={IBM_PYTHON_CERTIFICATE_VERIFY_URL} target="_blank" rel="noreferrer">Verify</a>
-              <a className="button button-quiet" href={IBM_PYTHON_CERTIFICATE_PATH} download>Download PDF</a>
+              <p>Additional training</p>
+              <h3>IBM Generative AI</h3>
             </div>
           </article>
-
-          <article className="certificate-card">
-            <div className="certificate-mark" aria-hidden="true">AI</div>
-            <div className="certificate-copy">
-              <StatusBadge tone="known">Certificate</StatusBadge>
-              <p>Aspire Institute</p>
-              <h3>Leadership Program</h3>
-              <div className="certificate-meta">
-                <span>Program</span>
-                <strong>Aspire Institute Leadership Program</strong>
-              </div>
-            </div>
-            <div className="certificate-actions">
-              <a className="button button-primary" href={ASPIRE_CERTIFICATE_PATH} target="_blank" rel="noreferrer">View Certificate</a>
-              <a className="button button-quiet" href={ASPIRE_CERTIFICATE_PATH} download>Download PDF</a>
-            </div>
-          </article>
-          <details className="course-documents">
-            <summary>Additional course certificates</summary>
-            <ul>
-              <li><a href="/certificate-data-foundations-with-ai.pdf">Data Foundations with AI</a> · August 17, 2026</li>
-              <li><a href="/certificate-ai-powered-analytics.pdf">AI-Powered Analytics</a> · August 25, 2026</li>
-              <li><a href="/certificate-from-insights-to-influence.pdf">From Insights to Influence</a> · August 31, 2026</li>
-            </ul>
-          </details>
         </section>
 
         <section className="ai-section section-wrap content-section" id="ask-suhel-ai">
@@ -659,19 +488,22 @@ export default function Home() {
           <div className="contact-panel">
             <div className="contact-copy">
               <p className="eyebrow">Contact</p>
-              <h2>Start a professional conversation.</h2>
-              <p>Use the public email or LinkedIn profile for professional enquiries.</p>
-              <StatusBadge tone="known">Public contact</StatusBadge>
+              <h2>Get in touch</h2>
+              <p>For internship opportunities or questions about my projects, email me or connect on LinkedIn.</p>
+              <a className="button button-primary" href={site.cv} download>Download CV ↓</a>
             </div>
 
             <div className="contact-list">
-              <a href={`mailto:${PUBLIC_EMAIL}`}>
+              <a href={`mailto:${site.email}`}>
                 <span>Email</span>
-                <strong>{PUBLIC_EMAIL}</strong>
+                <strong>{site.email}</strong>
               </a>
-              <a href={LINKEDIN_URL} target="_blank" rel="noreferrer">
+              <a href={site.linkedin} target="_blank" rel="noreferrer">
                 <span>LinkedIn</span>
                 <strong>View profile ↗</strong>
+              </a>
+              <a href={site.github} target="_blank" rel="noreferrer">
+                <span>GitHub</span><strong>Portfolio repository ↗</strong>
               </a>
             </div>
           </div>
@@ -683,10 +515,13 @@ export default function Home() {
           <span className="brand-mark">SA</span>
           <p>
             <strong>Sheikh Suhel Ahmed</strong>
-            <small>Aspiring Data Analyst &amp; BBA Student</small>
+            <small>Data &amp; Business Analytics</small>
           </p>
         </div>
-        <p>Evidence-backed portfolio</p>
+        <details className="privacy-note">
+          <summary>Analytics privacy</summary>
+          <p>When analytics is enabled, first-party cookies help count visits and returning browsers. They expire after 30 minutes and seven days of inactivity. This site honours Do Not Track and Global Privacy Control. Analytics excludes chat text.</p>
+        </details>
         <a href="#home">Back to top ↑</a>
       </footer>
     </div>

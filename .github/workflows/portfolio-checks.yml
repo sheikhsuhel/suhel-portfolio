@@ -20,12 +20,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build:vercel
 
-      - name: Verify mobile chat in Chromium
+      - name: Verify production pages, downloads and chat in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/chat-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
-          pnpm exec next dev --hostname 127.0.0.1 --port 4173 > "$RUNNER_TEMP/chat-dev.log" 2>&1 &
+          pnpm exec next start --hostname 127.0.0.1 --port 4173 > "$RUNNER_TEMP/portfolio-production.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           curl --retry 20 --retry-delay 1 --retry-connrefused --fail --silent http://127.0.0.1:4173/ > /dev/null

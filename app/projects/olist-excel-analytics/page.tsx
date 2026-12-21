@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { olistCaseStudy } from "../../content/olist-case-study";
-import { ThemeToggle } from "../../theme-toggle";
+import { CaseNav, MetricGrid } from "../../project-views";
 
 export const metadata: Metadata = {
   alternates: {canonical: "/projects/olist-excel-analytics"},
   openGraph: {title: "Olist Order Delivery Analysis | Sheikh Suhel Ahmed", url: "/projects/olist-excel-analytics", images: ["/og.png"]},
+  twitter: { card: "summary_large_image", title: "Olist Order Delivery Analysis | Sheikh Suhel Ahmed", images: ["/og.png"] },
   title: "Olist Excel Analytics Case Study | Sheikh Suhel Ahmed",
   description: "A verified Excel case study covering 99,441 Olist orders, delivery KPIs, pivot tables, formulas, charts, findings, and recommendations.",
 };
@@ -21,16 +22,7 @@ function ChartBar({ value, max }: { value: number; max: number }) {
 export default function OlistCaseStudyPage() {
   return (
     <div className="case-study-shell">
-      <header className="case-study-nav section-wrap">
-        <Link className="brand" href="/#home" aria-label="Return to Sheikh Suhel Ahmed portfolio">
-          <span className="brand-mark">SA</span>
-          <span className="brand-copy"><strong>Sheikh Suhel Ahmed</strong><small>Portfolio</small></span>
-        </Link>
-        <div className="case-study-nav-actions">
-          <ThemeToggle />
-          <Link className="button button-secondary" href="/#projects">← Back to portfolio</Link>
-        </div>
-      </header>
+      <CaseNav />
 
       <main>
         <section className="case-hero section-wrap" id="top">
@@ -48,11 +40,7 @@ export default function OlistCaseStudyPage() {
               <a className="button button-secondary" href="#workflow">See Excel Workflow</a>
             </div>
           </div>
-          <div className="case-metric-grid" aria-label="Project KPI summary">
-            {olistCaseStudy.metrics.map((metric) => (
-              <div key={metric.label}><span>{metric.label}</span><strong>{metric.value}</strong></div>
-            ))}
-          </div>
+          <MetricGrid metrics={olistCaseStudy.metrics} label="Project KPI summary" />
         </section>
 
         <section className="case-section section-wrap two-column-story">
@@ -226,7 +214,7 @@ export default function OlistCaseStudyPage() {
 
         <section className="case-cta section-wrap">
           <p className="eyebrow">Continue exploring</p>
-          <h2>Return to the portfolio or ask a verified recruiter question.</h2>
+          <h2>Ask about the delivery analysis.</h2>
           <div>
             <Link className="button button-primary" href="/#ask-suhel-ai">Ask Suhel AI</Link>
             <Link className="button button-secondary" href="/#contact">Contact Suhel</Link>

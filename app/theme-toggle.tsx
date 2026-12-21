@@ -8,9 +8,10 @@ export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("suhel-portfolio-theme") as Theme | null;
-    const preferred = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-    const nextTheme = stored === "light" || stored === "dark" ? stored : preferred;
+    let nextTheme: Theme = "dark";
+    try {
+      if (window.localStorage.getItem("suhel-portfolio-theme") === "light") nextTheme = "light";
+    } catch { /* A blocked storage API should not disable the theme control. */ }
     document.documentElement.dataset.theme = nextTheme;
     const frame = window.requestAnimationFrame(() => setTheme(nextTheme));
     return () => window.cancelAnimationFrame(frame);
@@ -20,7 +21,8 @@ export function ThemeToggle() {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
     document.documentElement.dataset.theme = nextTheme;
-    window.localStorage.setItem("suhel-portfolio-theme", nextTheme);
+    try { window.localStorage.setItem("suhel-portfolio-theme", nextTheme); }
+    catch { /* The preference applies for this page only. */ }
   };
 
   return (

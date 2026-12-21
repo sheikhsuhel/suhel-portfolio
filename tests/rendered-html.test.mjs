@@ -74,3 +74,29 @@ test("keeps claims bounded and supports Enter-key submission", async () => {
   assert.match(css, /prefers-reduced-motion/);
   assert.doesNotMatch(layout, /localhost|127\.0\.0\.1/);
 });
+
+test("new pages render project evidence, correct metadata, and valid resources",async()=>{
+  const [home, student, sql] = await Promise.all(["/","/projects/student-performance","/projects/product-analysis-sql"].map(async path=>{
+    const response=await render(path);
+    assert.equal(response.status,200);
+    const html=await response.text();
+    assert.doesNotMatch(html,/BUS172|headshot\.jpg|\bassignment\b/i);
+    if(path !== "/") assert.ok(html.includes('rel="canonical" href="https://suhel-portfolio-blue.vercel.app'+path+'"'));
+    return html;
+  }));
+  assert.match(home,/sheikh-suhel-ahmed-portrait.jpg/);
+  assert.match(home,/Completing 3rd semester/);
+  assert.match(home,/sheikh-suhel-ahmed-cv.pdf/);
+  assert.match(home,/github.com\/sheikhsuhel\/suhel-portfolio/);
+  assert.match(home,/linkedin.com\/in\/sheike-suhel-ahmed-17b195364\//);
+  assert.match(student,/student-performance-insights.xlsx/);
+  assert.match(student,/Students by CGPA range/);
+  assert.match(student,/Students by major/);
+  assert.match(student,/3\.36/);
+  assert.match(sql,/7,591/);
+  assert.match(sql,/product_analysis.sql/);
+  assert.match(sql,/product_analysis.csv/);
+  const files = new Set([...(home+student+sql).matchAll(/href="\/(?!\/)([^"]+\.(?:sql|csv|xlsx|pdf))"/g)].map(m=>m[1]));
+  assert.equal(files.size,10);
+  for (const file of files) assert.ok((await readFile(new URL("../public/"+file,import.meta.url))).length > 0);
+});
