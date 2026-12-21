@@ -1,3 +1,4 @@
+import { sameOrigin } from "../../server/origin";
 import { lookup, retrieve, sources, type Turn } from "../../content/knowledge";
 import { createProvider } from "../../server/chat-provider";
 import { admission, pauseCloud } from "../../server/chat-limit";
@@ -19,7 +20,7 @@ async function readInput(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) return json({error:"Origin rejected"},403);
+  if (!sameOrigin(request)) return json({error:"Origin rejected"},403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return json({error:"JSON required"},415);
   if (Number(request.headers.get("content-length")) > 8192) return json({error:"Request too large"},413);
   let input;

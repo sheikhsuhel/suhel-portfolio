@@ -53,17 +53,93 @@ test("dashboard fails closed and reads seven days only after authentication", as
       assert.equal(commands[1][0], "EXPIRE");
       return Response.json([{result: 1}, {result: 1}]);
     }
-    assert.equal(commands.length, 7);
-    return Response.json(commands.map(() => ({result: Object.keys(events).map(() => 2)})));
+    assert.equal(commands.length, 8);
+    assert.equal(commands.pop()[0], "ZCOUNT");
+    assert.ok(commands.every(c => c[0] === "HMGET" && c[2] === "visits"));
+    return Response.json([...commands.map(() => ({result: [2, ...Object.keys(events).map(() => 2)]})), {result: 9}]);
   });
   const response = await GET(new Request(url, {headers: auth}));
   assert.equal(response.status, 200);
   assert.match(response.headers.get("cache-control"), /no-store/);
-  assert.match(await response.text(), /<strong>14<\/strong>/);
+  const html = await response.text();
+  assert.match(html, /Total visits<\/h3><strong>14<\/strong>/);
+  assert.match(html, /Unique visitors<\/h3><strong>9<\/strong>/);
+  assert.match(html, /Page views<\/h3><strong>56<\/strong>/);
+  assert.match(html, /Most visited projects/);
+  assert.doesNotMatch(html, /test-storage-token|xxxxxxxxxxxxxxx/);
+  assert.equal((await GET(new Request(url, {headers: {Authorization: "Basic wrong"}}))).status, 401);
   const activity = (body, origin) => POST(new Request("https://portfolio.example/api/activity", {method:"POST", headers:{origin},body}));
   assert.equal((await activity("question","https://other.example")).status,403);
   assert.equal((await activity("unknown","https://portfolio.example")).status,400);
   assert.equal((await activity("x".repeat(40),"https://portfolio.example")).status,413);
   assert.equal((await activity("question","https://portfolio.example")).status,204);
   assert.equal(transport.mock.callCount(),2);
+});
+
+test("page views count repeat sessions safely and respect privacy preferences", async t => {
+  const prior = process.env;
+  process.env = { ...prior, ADMIN_ANALYTICS_TOKEN:"z".repeat(40), UPSTASH_REDIS_REST_URL:"https://storage.example", UPSTASH_REDIS_REST_TOKEN:"test" };
+  t.after(() => {process.env = prior;});
+  const received = [];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(url.protocol, "https:");
+    const commands = JSON.parse(opts.body);
+    received.push(commands);
+    return Response.json(commands.map(() => ({result: 1})));
+  });
+  const origin = "https://portfolio.example";
+  const send = (body, headers = {}) => POST(new Request(origin + "/api/activity", {method: "POST", headers: {origin,...headers},body}));
+  for (const headers of [{dnt:"1"},{"sec-gpc":"1"}]) {
+    const res = await send("home", headers);
+    assert.equal(res.status,204);
+    assert.equal(res.headers.get("set-cookie"),null);
+  }
+  assert.equal(received.length,0);
+  const first = await send("student");
+  assert.equal(first.status,204);
+  const cookies = first.headers.getSetCookie();
+  assert.equal(cookies.length,2);
+  for (const cookie of cookies) assert.match(cookie,/Path=\/api\/activity; HttpOnly; Secure; SameSite=Strict/);
+  assert.match(cookies[0],/Max-Age=604800/);
+  assert.match(cookies[1],/Max-Age=1800/);
+  const values = cookies.map(s => s.split(";")[0]);
+  await send("sql", {cookie: values.join("; ")});
+  await send("caseStudy", {cookie:values[0]});
+  assert.deepEqual(received.map(commands => commands.some(c=>c[2] === "visits")), [true,false,true]);
+  const hashes = received.map(commands => commands.find(c=>c[0] === "ZADD")[3]);
+  assert.equal(new Set(hashes).size,1);
+  assert.match(hashes[0], /^[a-f0-9]{64}$/);
+  assert.ok(!JSON.stringify(received).includes(values[0].split("=")[1]));
+  assert.ok(received.every(commands => commands.some(c=>c[0] === "ZREMRANGEBYSCORE")));
+  for (const event of ["cv","workbook","github","linkedin","question"]) {
+    assert.equal((await send(event)).headers.get("set-cookie"), null);
+    assert.equal(received.at(-1)[0][2],event);
+  }
+  assert.equal((await send("visits")).status,400);
+});
+
+test("the Excel study, profile, links and evidence stay distinct", async () => {
+  const {student,majors,cgpaBands} = await import("../app/content/student-insights.ts");
+  assert.equal(majors.length,16);
+  assert.equal(majors.reduce((n,v)=>n+v.count,0),50);
+  assert.deepEqual(cgpaBands.map(b=>b.count),[1,0,4,9,19,7,5,5]);
+  assert.equal(student.atLeastThree,36);
+  const ask = (q, previous = []) => answer(q,previous);
+  const study = await ask("What did the student performance project find?");
+  assert.equal(study.source.href,student.path);
+  assert.match(study.text,/36 of 50 students \(72%\)/);
+  assert.match((await ask("What methods did he use?", [study])).text, /histogram/);
+  assert.match((await ask("Which majors were most common?", [study])).text,/Finance/);
+  assert.match((await ask("How large was the sample?", [study])).text,/50 students/);
+  assert.match((await ask("What is the major distribution in the student project?")).text,/Accounting/);
+  assert.match((await ask("What tools do you use?")).text,/Excel and SQL/);
+  assert.equal((await ask("Can I download the workbook?",[study])).source.href,student.workbook);
+  assert.match((await ask("Which semester is he in?", [study])).text,/third semester/);
+  assert.match((await ask("What are his professional interests?",[study])).text,/finance analytics/);
+  assert.match((await ask("Which skills does he have?",[study])).text,/Excel and SQL/);
+  assert.match((await ask("Which portfolio sections are available?")).text,/Credentials/);
+  assert.match((await ask("Where is the CV?")).source.href,/cv\.pdf$/);
+  assert.equal((await ask("What is Suhel's CGPA?",[study])).source,undefined);
+  assert.match((await ask("List all projects", [study])).text,/Student Performance/);
+  assert.match((await ask("What certificates has he completed?",[study])).text,/Grameenphone/);
 });
