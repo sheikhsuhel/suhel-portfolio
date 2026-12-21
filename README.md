@@ -34,11 +34,28 @@ pnpm exec next start --hostname 127.0.0.1 --port 4173
 
 ## Ask Suhel AI
 
-Ask Suhel retrieves public passages for each question. The answer identifies its source and mode. The chat request includes the current question, up to three previous visitor questions and a public source identifier when available. The application does not log conversation text.
+Visitors can ask in English, Bengali or Banglish. A Banglish question gets a Bengali answer by default. Each question can change the language. A short request such as “In English please” restates the last topic.
 
-The existing Groq integration uses the server-only `GROQ_API_KEY`. Use a free account. Optional settings are `AI_PROVIDER=groq` and `AI_MODEL=openai/gpt-oss-120b`. When the model is unspecified, a model access error permits `openai/gpt-oss-20b` as an alternative. Set `AI_PROVIDER=off` to disable cloud generation. Missing configuration, provider failures and throttling return portfolio evidence. Visitors with a compatible local model can choose **Expand on device**. A local model download requires an explicit action.
+- [Language detection](app/content/language.ts) normalizes both scripts and common romanized spellings. [Concepts](app/content/concepts.ts) maps equivalent phrases to shared topics and techniques.
+- [Retrieval](app/content/knowledge.ts) selects a project or profile topic, then ranks relevant passages by the requested method, result, limitation or resource. The [bilingual records](app/content/evidence.ts) have stable IDs and links to public evidence. Update both language versions when a fact changes. No external index, background scraping or vector database is required.
+- The browser keeps the conversation in memory. Requests include up to three earlier questions and the public IDs of their answers. The server reconstructs the topics from the portfolio. It ignores untrusted answer text, screens for common contact and credential patterns, and sends only relevant prior questions and topics to Groq. Visitors should leave out private details. Analytics counts new questions without recording their text.
+- The server returns curated answers for sensitive topics, including contact details and credential gaps. Unverified personal grades and employment history receive a missing-information message. Off-topic questions receive a short explanation of the assistant’s scope.
+- [Answer checks](app/content/grounding.ts) enforce the requested script and check claims against the vocabulary and numbers in cited records. Links always come from the portfolio. These conservative checks can reject valid paraphrases and cannot guarantee every possible interpretation. The interface identifies the answer mode and links to the original evidence.
 
-Requests are limited to 8 KiB and 600 characters per question. Cloud generation has an eight-second deadline, at most two attempts, 640 completion tokens, four requests per caller per minute and 12 per instance per minute. Configured Redis also shares counters between instances. Provider quotas still apply. The server checks numbers and citation identifiers before returning generated answers.
+### Server configuration
+
+Keep `GROQ_API_KEY` in the server environment. The default `AI_PROVIDER=groq` uses `openai/gpt-oss-120b` followed by `openai/gpt-oss-20b` on a timeout, model error, malformed response or failed answer check. Setting `AI_MODEL=openai/gpt-oss-20b` runs only that model. Authentication failures stop cloud attempts. Throttling respects `Retry-After`. With no key, `AI_PROVIDER=off`, or unsuccessful generation, the visitor still receives available public evidence. Compatible browsers offer optional English on-device generation, with download only on explicit request.
+
+Requests are limited to 8 KiB and 600 characters per question. Cloud generation has eight seconds total with up to five seconds for the primary attempt, 640 completion tokens per request, four questions per caller per minute and 12 per instance per minute. Configured Redis shares rate counters. Provider quotas still apply.
+
+### Preview checks
+
+`tests/multilingual.test.mjs` exercises the provider using simulated responses. A passing suite verifies the switching logic. Confirm live model access separately in an authorized preview using its server-side configuration. Never put a key into a chat message.
+
+1. Ask “সুহেলের কী কী প্রজেক্ট আছে?”, then “Olist টা একটু বিস্তারিত বলো।” and “এখানে কী tools ব্যবহার করেছে?” Check the Olist sources and Excel pivot tables.
+2. Switch to “What did he recommend?” Check that the answer is in English. Try “Suhel er Olist project e koyta order chilo?” and confirm 99,441 orders in Bengali.
+3. Ask “তার Statistics project-এ কতজন student ছিল?” and confirm 50. Follow with “Tar CGPA koto?” and check that the assistant declines to infer a personal grade.
+4. Check the response mode, links, copy, retry, clear and narrow-screen SQL display. Repeat with cloud generation disabled locally. Leave production settings unchanged during preview tests.
 
 [Groq models](https://console.groq.com/docs/models) · [Rate limits](https://console.groq.com/docs/rate-limits) · [Billing](https://console.groq.com/docs/billing-faqs) · [Terms](https://console.groq.com/docs/legal/services-agreement)
 
@@ -79,8 +96,10 @@ Use the repository root and the Next.js framework preset. `vercel.json` selects 
 | `public/sheikh-suhel-ahmed-portrait.jpg`, `public/sheikh-suhel-ahmed-headshot.jpg`, `public/sheikh-suhel-ahmed-cv.pdf` | Added the supplied portrait and CV. Removed the obsolete headshot. |
 | `app/content/portfolio.ts`, `app/content/student-insights.ts`, `public/student-performance-insights.xlsx` | Shared profile links, credential records, SQL results, CGPA distributions and the downloadable workbook. |
 | `app/project-views.tsx`, `app/projects/olist-excel-analytics/page.tsx`, `app/projects/product-analysis-sql/page.tsx`, `app/projects/student-performance/page.tsx` | Reusable cards, charts, detail navigation, preserved Olist analysis, new SQL and Excel pages. |
-| `app/content/knowledge.ts`, `app/api/chat/route.ts`, `app/server/origin.ts` | Updated evidence and follow-ups. Shared origin check for browser POST requests. |
+| `app/content/knowledge.ts`, `app/content/language.ts`, `app/content/concepts.ts`, `app/content/evidence.ts` | Multilingual retrieval, verified passages and follow-ups. |
+| `app/content/grounding.ts`, `app/api/chat/route.ts`, `app/server/chat-provider.ts`, `app/server/origin.ts` | Answer checks, server-side model selection, request validation and shared origin handling. |
+| `app/content/chat-client.ts`, `app/content/assistant.ts`, `app/model-control.tsx`, `app/chat-answer.tsx` | Bounded history, offline and on-device responses, safe formatting and localized controls. |
 | `app/activity.tsx`, `app/analytics-events.ts`, `app/api/activity/route.ts`, `app/server/analytics.ts`, `app/admin/route.ts` | Privacy controls, collection, short-lived visitor counts and protected dashboard. |
-| `tests/chat.test.mjs`, `tests/portfolio.test.mjs`, `tests/rendered-html.test.mjs`, `tests/mobile-chat.mjs` | Retrieval, request validation, analytics, rendered content, mobile and download checks. |
+| `tests/chat.test.mjs`, `tests/multilingual.test.mjs`, `tests/portfolio.test.mjs`, `tests/rendered-html.test.mjs`, `tests/mobile-chat.mjs` | Retrieval, request validation, analytics, rendered content, mobile and download checks. |
 | `docs/portfolio-home.png`, `docs/student-insights.png` | Screenshots of the local Next.js production build. |
 | `package.json`, `vercel.json`, `.github/workflows/portfolio-checks.yml`, `.gitignore`, `README.md` | Build commands, CI, ignored TypeScript cache files and release instructions. |

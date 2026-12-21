@@ -11,6 +11,10 @@ try {
   page.on("pageerror", e => errors.push(e.message));
   page.on("response", r => { if (r.status() >= 400) errors.push(r.url() + " " + r.status()); });
   page.setDefaultTimeout(12000);
+  // Exercise copy without touching the machine's clipboard.
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.copiedAnswer=text;}}});
+  });
   await page.goto(root + "/#ask-suhel-ai");
   const box = page.getByRole("textbox",{name:"Ask a recruiter question"});
   await box.fill("Explain the Olist project.");
@@ -28,6 +32,40 @@ try {
   assert.equal(await page.locator(".message-user").count(),0);
   assert.equal(await page.getByRole("button",{name:"Send question"}).isDisabled(),true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  const ask = async (text, expected) => {
+    const count = await page.locator(".message-user").count();
+    await box.fill(text);
+    await box.press("Enter");
+    await page.locator(".message-assistant").nth(count).filter({hasText:expected}).waitFor();
+    assert.equal(await page.locator(".message-user").count(),count+1);
+  };
+  await page.setViewportSize({width:320,height:720});
+  await page.getByRole("button",{name:"সুহেলের প্রজেক্টগুলো কী কী?"}).click();
+  await page.locator('.message-assistant[lang="bn"] li').filter({hasText:"Olist"}).waitFor();
+  assert.equal(await page.locator(".message-assistant li").count(),3);
+  await page.getByRole("button",{name:"কপি করুন"}).click();
+  await page.getByText("উত্তর কপি হয়েছে।",{exact:true}).waitFor();
+  assert.match(await page.evaluate(()=>window.copiedAnswer),/সুহেলের.*Olist.*Student Performance.*SQL/s);
+  const font = await page.locator(".message-assistant .chat-bubble p").first().evaluate(el=>{
+    const style=getComputedStyle(el);
+    return {height:el.getBoundingClientRect().height,size:parseFloat(style.fontSize),line:parseFloat(style.lineHeight)};
+  });
+  assert.ok(font.height>0 && font.size>=16 && font.line>=font.size*1.6);
+  await ask("Olist টা একটু বিস্তারিত বলো।",/99,441/);
+  await ask("এখানে কী tools ব্যবহার করেছে?",/pivot table/);
+  await ask("What did he recommend?",/timestamps/);
+  assert.equal(await page.locator(".message-assistant").last().getAttribute("lang"),"en");
+  await ask("Tar CGPA koto?",/যাচাইকৃত তথ্য নেই/);
+  assert.equal(await page.locator(".message-assistant").last().getAttribute("lang"),"bn");
+  assert.ok(await page.evaluate(()=>[...document.querySelectorAll(".chat-log, .chat-bubble, .chat-form, .chat-header")].every(el=>el.scrollWidth<=el.clientWidth+1)));
+  await page.getByRole("button",{name:"চ্যাট মুছুন"}).click();
+  assert.equal(await page.locator(".message-user").count(),0);
+  await ask("SQL query ta dekhao, show the code",/SELECT ProductID/);
+  await page.locator(".chat-bubble pre code").waitFor();
+  assert.ok(await page.locator(".chat-bubble pre").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.getByRole("button",{name:"চ্যাট মুছুন"}).click();
+  await page.setViewportSize({width:390,height:844});
   await page.getByRole("button",{name:"What did the student performance project find?"}).click();
   await page.locator(".answer-body p").filter({hasText:/3\.17/}).waitFor();
   await page.locator(".answer-body .source-link").first().click();

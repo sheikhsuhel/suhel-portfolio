@@ -48,12 +48,12 @@ test("timeout and rejected key produce safe failure; 429 respects Retry-After",a
   }
   assert.deepEqual(await createProvider(env,async()=>new Response(null,{status:429,headers:{"Retry-After":"15"}})).generate(context),{reason:"limit",retryAfter:15});
 });
-test("transient failure retries once and model access failure selects the documented alternate",async()=>{
+test("transient and model access failures switch to the smaller model once",async()=>{
   for (const status of [503,404]) {
     const calls=[];
     const provider=createProvider(env,async(_,opts)=>{calls.push(JSON.parse(opts.body).model);return calls.length===1?new Response(null,{status}):ok("The workbook covers 99,441 orders.");});
     assert.equal((await provider.generate(context)).turn.mode,"Cloud AI");
-    assert.deepEqual(calls,["openai/gpt-oss-120b",status===404?"openai/gpt-oss-20b":"openai/gpt-oss-120b"]);
+    assert.deepEqual(calls,["openai/gpt-oss-120b","openai/gpt-oss-20b"]);
   }
 });
 test("retrieval resolves methods, limitations, explicit topic changes and credential gaps",()=>{
