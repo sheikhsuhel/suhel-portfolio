@@ -13,6 +13,8 @@ import { olistCaseStudy } from "./content/olist-case-study";
 import { ThemeToggle } from "./theme-toggle";
 
 import type { Turn as ChatMessage } from "./content/assistant";
+import { ChatAnswer } from "./chat-answer";
+import { replyLanguage, type Language } from "./content/language";
 import { ModelControl } from "./model-control";
 import { record } from "./analytics-events";
 
@@ -30,11 +32,12 @@ const skills = [
 ];
 
 const suggestedQuestions = [
-  "Tell me about Sheikh Suhel Ahmed.",
+  "সুহেলের প্রজেক্টগুলো কী কী?",
   "Explain the Olist project.",
-  "What SQL skills does he demonstrate?",
+  "সুহেলের Excel skills সম্পর্কে বলো।",
+  "What makes Suhel suitable for an internship?",
   "What did the student performance project find?",
-  "Which certificates has he completed?",
+  "SQL project e ki ki korse?",
 ];
 
 const navLinks = [
@@ -84,20 +87,19 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [chatInput, setChatInput] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      text: "Ask me about Suhel’s projects, studies or training. I’ll link to the relevant work.",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatLanguage, setChatLanguage] = useState<Language>("en");
+  const bengali = chatLanguage === "bn";
 
   const chatLogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    chatLogRef.current?.scrollTo({
-      top: chatLogRef.current.scrollHeight,
-      behavior: "auto",
-    });
+    const log = chatLogRef.current;
+    if (!log) return;
+    // Keep the beginning of a long answer in view, including on small screens.
+    const last = log.lastElementChild;
+    log.scrollTop = last instanceof HTMLElement && last.offsetHeight > log.clientHeight - 24
+      ? last.offsetTop - 10 : log.scrollHeight;
   }, [messages]);
 
   const [busy, setBusy] = useState(false);
@@ -105,23 +107,29 @@ export default function Home() {
   const [deviceReady, setDeviceReady] = useState(false);
   const [feedback, setFeedback] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  async function copyAnswer(text: string) {
-    try { await navigator.clipboard.writeText(text); setFeedback("Answer copied."); }
-    catch { setFeedback("Copy unavailable. Select the answer text to copy it."); }
+  async function copyAnswer(text: string, lang: Language) {
+    try { await navigator.clipboard.writeText(text); setFeedback(lang === "bn" ? "উত্তর কপি হয়েছে।" : "Answer copied."); }
+    catch { setFeedback(lang === "bn" ? "কপি করা যায়নি। লেখাটি নির্বাচন করে কপি করুন।" : "Copy unavailable. Select the answer text to copy it."); }
   }
   function clearChat() {
     if (pending.current) return;
-    setMessages([]); setChatInput(""); setFeedback("Conversation cleared."); inputRef.current?.focus();
+    setMessages([]); setChatInput(""); setFeedback(bengali ? "কথোপকথন মুছে ফেলা হয়েছে।" : "Conversation cleared."); inputRef.current?.focus();
   }
   async function askQuestion(question: string, retry = false, useDevice = false) {
     const cleaned = question.trim().slice(0, 600);
     if (!cleaned || pending.current) return;
     pending.current = true;
+    const language = replyLanguage(cleaned, chatLanguage);
+    setChatLanguage(language);
     setBusy(true);
     setFeedback("");
     const history = (retry ? messages.slice(0,-2) : messages).slice(-10);
     if (!retry) { setChatInput(""); record("question"); }
-    setMessages([...history, {role:"user",text:cleaned}]);
+    setMessages([...history, {role:"user",text:cleaned,language}]);
+    const panel = chatLogRef.current?.parentElement;
+    if (panel && panel.getBoundingClientRect().top > window.innerHeight * 0.35) {
+      panel.scrollIntoView({block:"start"});
+    }
     try {
       const response = useDevice
         ? await (await import("./content/assistant")).answer(cleaned, history, true)
@@ -129,7 +137,7 @@ export default function Home() {
       if (useDevice && response.mode !== "On-device AI") setFeedback("Local generation is unavailable. Showing portfolio evidence.");
       setMessages(current => [...current, response]);
     } catch {
-      setMessages(current => [...current, {role: "assistant", text: "I couldn’t load the portfolio evidence. Please try again."}]);
+      setMessages(current => [...current, {role: "assistant", language, text: language === "bn" ? "তথ্য পাওয়া যায়নি। আবার চেষ্টা করুন।" : "I couldn’t load the portfolio evidence. Please try again."}]);
     } finally {
       pending.current = false;
       setBusy(false);
@@ -390,7 +398,7 @@ export default function Home() {
           <SectionHeading
             eyebrow="Ask Suhel AI"
             title="Ask about my work"
-            body="Ask a question, then follow up about a method, result or credential. Answers link back to the evidence."
+            body="Ask in English, বাংলা or Banglish. Follow up about a result, a technique or a credential."
           />
 
           <div className="ai-grid">
@@ -400,22 +408,24 @@ export default function Home() {
                 <i />
               </div>
 
-              <h3>Suggested recruiter questions</h3>
-              <p>Choose a topic or type a question and press Enter.</p>
+              <h3 lang={chatLanguage}>{bengali ? "একটি প্রশ্ন বেছে নিন" : "Try a question"}</h3>
+              <p lang={chatLanguage}>{bengali ? "চাইলে নিজের ভাষায়ও প্রশ্ন লিখতে পারেন।" : "Choose a prompt or write your own question."}</p>
 
               <div className="question-list">
                 {suggestedQuestions.map((question) => (
                   <button key={question} disabled={busy} type="button" onClick={() => askQuestion(question)}>
-                    <span>{question}</span>
+                    <span lang={/[\u0980-\u09ff]/.test(question) ? "bn" : "en"}>{question}</span>
                     <b aria-hidden="true">→</b>
                   </button>
                 ))}
               </div>
 
-              <div className="local-note">
-                <span>How answers work</span>
-                <p>When cloud AI is enabled, your question, recent questions and relevant public portfolio passages may be sent to Groq. Please keep questions professional and omit private information.</p>
-                <ModelControl onReady={setDeviceReady} />
+              <div className="local-note" lang={chatLanguage}>
+                <span>{bengali ? "উত্তর যেভাবে তৈরি হয়" : "How answers work"}</span>
+                <p>{bengali
+                  ? "ক্লাউড AI চালু থাকলে আপনার প্রশ্ন, আগের সর্বোচ্চ তিনটি প্রশ্ন ও পোর্টফোলিওর প্রাসঙ্গিক তথ্য Groq-এ পাঠানো হতে পারে। ব্যক্তিগত তথ্য লিখবেন না।"
+                  : "When cloud AI is on, Groq may receive your question, up to three earlier questions and relevant portfolio information. Please leave out personal details."}</p>
+                <ModelControl onReady={setDeviceReady} language={chatLanguage} />
               </div>
             </div>
 
@@ -425,39 +435,52 @@ export default function Home() {
                   <span className="chat-avatar">SA</span>
                   <p>
                     <strong>Ask Suhel AI</strong>
-                    <small><i /> Portfolio evidence</small>
+                    <small><i /> English · <span lang="bn">বাংলা</span> · Banglish</small>
                   </p>
                 </div>
-                <button className="chat-action" disabled={busy || !messages.length} onClick={clearChat}>Clear conversation</button>
+                <button className="chat-action" disabled={busy || !messages.length} onClick={clearChat} lang={chatLanguage}>{bengali ? "চ্যাট মুছুন" : "Clear conversation"}</button>
               </div>
 
-              <div className="chat-log" ref={chatLogRef} aria-live="polite">
-                {messages.map((message, index) => (
-                  <div
-                    className={`chat-message message-${message.role}`}
-                    key={`${message.role}-${index}`}
-                  >
-                    {message.role === "assistant" && (
-                      <span className="message-avatar">AI</span>
-                    )}
-                    <div className="answer-body">
-                      {message.mode && <small className="response-mode">{message.mode}</small>}{message.mode === "Cloud AI" && message.model && <small>{message.model}</small>}
-                      <p>{message.text}</p>
-                      {(message.references ?? (message.source ? [message.source] : [])).map(source => <a className="source-link" key={source.title} href={source.href}>{source.title} ↗</a>)}
-                      {message.notice && <small>{message.notice}</small>}
-                      {message.role === "assistant" && index > 0 && <div className="answer-actions">
-                        <button className="chat-action" onClick={() => copyAnswer(message.text)}>Copy answer</button>
-                        {index === messages.length-1 && messages[index-1]?.role === "user" && <>
-                          <button className="chat-action" disabled={busy} onClick={() => askQuestion(messages[index-1].text,true)}>Retry</button>
-                          {deviceReady && message.mode === "Portfolio sources" && message.source && <button className="chat-action" disabled={busy} onClick={() => askQuestion(messages[index-1].text,true,true)}>Expand on device</button>}
-                        </>}
-                      </div>}
+              <div className="chat-log" ref={chatLogRef} role="log" aria-label="Ask Suhel AI" aria-live="polite" aria-relevant="additions" tabIndex={0}>
+                {!messages.length && <div className="chat-welcome">
+                  <p>Hi! I’m Ask Suhel AI. Ask me about Suhel’s background, projects, skills or career interests.</p>
+                  <p lang="bn">হ্যালো! সুহেলের পড়াশোনা, প্রজেক্ট, দক্ষতা বা পেশাগত আগ্রহ নিয়ে প্রশ্ন করতে পারেন।</p>
+                </div>}
+                {messages.map((message, index) => {
+                  const bn = message.language === "bn";
+                  const lang = message.language ?? "en";
+                  const latest = index === messages.length-1 && messages[index-1]?.role === "user";
+                  const label = bn && message.mode === "Portfolio sources" ? "পোর্টফোলিওর তথ্য" :
+                    bn && message.mode === "Cloud AI" ? "ক্লাউড AI" : message.mode;
+                  return (
+                    <div className={`chat-message message-${message.role}`} key={index} lang={lang}>
+                      {message.role === "assistant" && <span className="message-avatar" aria-hidden="true">AI</span>}
+                      <div className="answer-body">
+                        {label && <small className="response-mode">{label}{message.model && " · " + message.model}</small>}
+                        {message.role === "assistant" ? <ChatAnswer text={message.text} /> : <p>{message.text}</p>}
+                        {!!message.references?.length && <div className="answer-sources">
+                          {message.references.map(source => <a className="source-link" key={source.id} href={source.href}
+                            download={/\.(xlsx|csv|sql)$/.test(source.href) && source.href.startsWith("/") || undefined}>
+                            {source.label ?? source.title} <span aria-hidden="true">↗</span>
+                          </a>)}
+                        </div>}
+                        {message.notice && <small>{message.notice}</small>}
+                        {message.role === "assistant" && <div className="answer-actions">
+                          <button className="chat-action" onClick={() => copyAnswer(message.text,lang)}>{bn ? "কপি করুন" : "Copy answer"}</button>
+                          {latest && <>
+                            <button className="chat-action" disabled={busy} onClick={() => askQuestion(messages[index-1].text,true)}>{bn ? "আবার চেষ্টা করুন" : "Retry"}</button>
+                            {deviceReady && !bn && message.mode === "Portfolio sources" && message.source &&
+                              <button className="chat-action" disabled={busy} onClick={() => askQuestion(messages[index-1].text,true,true)}>Expand on device</button>}
+                          </>}
+                        </div>}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
-
-              <small role="status" className="chat-feedback">{busy ? "Reading portfolio evidence…" : feedback}</small>
+              <small role="status" className="chat-feedback" lang={chatLanguage}>{busy
+                ? <><span className="typing" aria-hidden="true"><i /><i /><i /></span>{bengali ? "পোর্টফোলিও থেকে তথ্য খুঁজছি…" : "Checking the portfolio…"}</>
+                : feedback}</small>
               <form className="chat-form" onSubmit={submitQuestion}>
                 <label className="sr-only" htmlFor="recruiter-question">
                   Ask a recruiter question
@@ -471,14 +494,14 @@ export default function Home() {
                   value={chatInput}
                   onChange={(event) => setChatInput(event.target.value)}
                   onKeyDown={submitOnEnter}
-                  placeholder="Ask about education, skills, projects..."
+                  placeholder={bengali ? "সুহেল সম্পর্কে প্রশ্ন করুন…" : "Ask a question · প্রশ্ন করুন…"}
                   autoComplete="off"
                 />
-                <button disabled={busy || !chatInput.trim()} type="submit" aria-label="Send question">↑</button>
+                <button lang={chatLanguage} disabled={busy || !chatInput.trim()} type="submit" aria-label={bengali ? "প্রশ্ন পাঠান" : "Send question"}>↑</button>
               </form>
 
               <p className="chat-disclaimer">
-                <span id="chat-keys">Enter to send · Shift+Enter for a new line</span>
+                <span id="chat-keys" lang={chatLanguage}>{bengali ? "পাঠাতে Enter · নতুন লাইনে Shift+Enter" : "Enter to send · Shift+Enter for a new line"}</span>
               </p>
             </div>
           </div>

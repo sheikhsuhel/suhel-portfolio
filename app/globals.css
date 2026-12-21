@@ -1396,9 +1396,9 @@ input:focus-visible {
 }
 
 .chat-window {
-  min-height: 630px;
+  min-height: 580px;
   display: grid;
-  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
 }
 
 .chat-header {
@@ -1463,7 +1463,12 @@ input:focus-visible {
 }
 
 .chat-log {
-  max-height: 410px;
+  position: relative;
+  min-height: 0;
+  max-height: none;
+  height: 100%;
+  contain: size;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1480,7 +1485,8 @@ input:focus-visible {
   max-width: 84%;
 }
 
-.chat-message p {
+.message-user p,
+.chat-bubble {
   margin: 0;
   border: 1px solid var(--border);
   border-radius: 14px 14px 14px 4px;
@@ -3155,4 +3161,71 @@ h2, h3, .case-hero h1 { font-weight: 600; }
 @media (max-width: 860px) {
   .privacy-note[open] { grid-column: 1/-1; }
   .privacy-note + a { justify-self: end; }
+}
+
+/* Ask Suhel keeps mixed Bengali and Latin text on the same baseline. */
+.ai-grid { --chat-font: "Segoe UI", "Noto Sans Bengali", "Nirmala UI", "Kohinoor Bangla", "Bangla Sangam MN", sans-serif; }
+.ai-context { padding: clamp(20px, 3vw, 36px); }
+.ai-context .ai-badge { width: 42px; height: 42px; border-radius: 12px; }
+.ai-context h3 { margin-top: 16px; }
+.ai-context > p { font-size: .9rem; }
+.ai-context .question-list { margin-top: 16px; gap: 7px; }
+.ai-context .question-list button span { font-family: var(--chat-font); line-height: 1.55; font-size: .94rem; }
+.ai-context .question-list button span[lang="bn"] { font-size: 1rem; }
+.local-note { margin-top: 18px; padding-top: 15px; }
+.local-note p { font-size: .83rem; line-height: 1.65; }
+.chat-window { scroll-margin-top: 6px; font-family: var(--chat-font); }
+.chat-window :focus-visible, .question-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-message { flex: none; align-items: flex-start; max-width: 94%; }
+.chat-header .chat-action { min-height: 40px; }
+.chat-log { padding: clamp(13px, 2vw, 24px); }
+.chat-welcome { max-width: 47ch; color: var(--text-soft); line-height: 1.6; }
+.chat-welcome p { margin: 0 0 14px; }
+.chat-welcome p[lang="bn"] { line-height: 1.85; color: var(--text); font-size: 1.05rem; }
+.chat-bubble { font-size: .95rem; line-height: 1.65; }
+.chat-bubble p { margin: 0; color: inherit; }
+.chat-bubble > * + * { margin-top: .75em; }
+.chat-bubble :is(ul, ol) { padding-left: 1.2em; }
+.chat-bubble ul { list-style: disc; }
+.chat-bubble ol { list-style: decimal; }
+.chat-bubble li + li { margin-top: .6em; }
+.chat-bubble strong, .chat-bubble li::marker { color: var(--text); }
+.chat-bubble code { color: var(--accent-pale); font: .9em/1.6 Consolas, monospace; }
+.chat-bubble pre { padding: .8em; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: .6rem; }
+.chat-message[lang="bn"] :is(.chat-bubble, p) { line-height: 1.85; font-size: 1rem; }
+.chat-message[lang="bn"] :is(.chat-action, .source-link, small), .chat-feedback[lang="bn"] { font-size: .9rem; line-height: 1.7; }
+.answer-body small { margin: 0 0 .4rem; }
+.answer-sources { display: flex; flex-wrap: wrap; gap: 0 14px; margin: .45rem 0; }
+.answer-sources .source-link { font-size: .84rem; color: var(--accent); line-height: 1.5; padding: .3rem 0; text-decoration: underline; text-underline-offset: .22em; }
+.answer-actions { margin-top: .25rem; }
+.chat-form textarea { font-family: var(--chat-font); line-height: 1.65; font-size: 1rem; }
+.chat-form button { align-self: center; }
+.chat-action { min-height: 36px; }
+.chat-action:hover { background: var(--surface-2); }
+.typing { display: inline-flex; gap: 3px; margin-right: .6rem; }
+.typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .typing i { animation: chat-pulse 1.2s ease-in-out infinite; }
+  .typing i:nth-child(2) { animation-delay: .16s; }
+  .typing i:nth-child(3) { animation-delay: .32s; }
+}
+@keyframes chat-pulse { 50% { transform: translateY(-3px); opacity: .4; } }
+@media (max-width: 860px) {
+  .chat-window { height: clamp(440px, 78svh, 650px); min-height: 0; }
+  .ai-context .ai-badge { display: none; }
+  .ai-context h3 { margin-top: 0; }
+  .ai-context .question-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .chat-action { min-height: 44px; }
+}
+@media (max-width: 620px) {
+  .ai-context .question-list { grid-template-columns: 1fr; }
+  .chat-message { max-width: 100%; }
+  .message-avatar { display: none; }
+  .message-user { max-width: 92%; }
+  .chat-header .chat-action { font-size: .78rem; max-width: 6.5rem; }
+  .chat-header small { line-height: 1.4; }
+  .chat-bubble { padding: 12px; }
+  .chat-form { margin-inline: 12px; }
+  .chat-form textarea { min-width: 0; }
+  .answer-sources .source-link { padding-block: .5rem; }
 }
